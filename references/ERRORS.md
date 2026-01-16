@@ -319,5 +319,5 @@ When you encounter an error:
 
 ## Reference
 
-For complete validation workflow, see `SKILL.md` in this skill.
-For syntax rules, see `SYNTAX.md` in this skill.
+For complete validation workflow, see [SKILL.md](../SKILL.md).
+For syntax rules, see [SYNTAX.md](SYNTAX.md).

@@ -485,5 +485,5 @@ package DeciSym::Deployment {
 
 ## Reference
 
-For syntax details, see `SYNTAX.md` in this skill.
-For validation workflow, see `SKILL.md` in this skill.
+For syntax details, see [SYNTAX.md](SYNTAX.md).
+For validation workflow, see [SKILL.md](../SKILL.md).
