@@ -2,7 +2,6 @@
 name: sysmlv2-skill
 description: SysML v2 systems modeling guidance for creating valid models with correct syntax, proper type hierarchies, and validation workflows. Use when working with .sysml files, systems modeling, architecture documentation, SysON, or Eclipse SysML tools. Provides syntax reference, common patterns, error troubleshooting, and best practices from OMG specifications.
 license: ISC
-compatibility: Designed for Claude Code and compatible agents.
 allowed-tools: Bash Read Edit Write Grep Glob WebFetch
 metadata:
   version: "1.0.0"
@@ -47,15 +46,18 @@ KerML (Kernel Modeling Language) metamodel rules.
 
 **CRITICAL: Always validate before committing or importing to SysON**
 
-Use a SysML v2 validator to check syntax before committing. Validation
-errors follow the format:
+Use the `validate-sysml` command from
+[sysmlv2-validator](https://github.com/decisym/sysmlv2-validator):
+
+```sh
+validate-sysml model.sysml
+```
+
+Errors are reported in GNU format for editor integration:
 
 ```
 filename:line:column: error: message
 ```
-
-Note: A separate sysmlv2-validator tool will be published to support
-command-line validation.
 
 ## Top 3 Critical Rules
 
@@ -66,9 +68,9 @@ command-line validation.
 3. **Import ScalarValues for basic types**: String, Real, Integer,
    Boolean all require this import
 
-**For complete syntax reference**: See `SYNTAX.md`
-**For error troubleshooting**: See `ERRORS.md`
-**For common patterns**: See `PATTERNS.md`
+**For complete syntax reference**: See `references/SYNTAX.md`
+**For error troubleshooting**: See `references/ERRORS.md`
+**For common patterns**: See `references/PATTERNS.md`
 
 ## Integration Workflows
 
@@ -78,18 +80,3 @@ https://doc.mbse-syson.org/
 
 **Infrastructure-as-Code**: Model in SysML → Validate → Implement in
 Terraform/Pulumi → Verify match
-
-## When to Use This Skill
-
-Activate when:
-- Writing or modifying .sysml files
-- Validating SysML v2 models
-- Fixing syntax or validation errors
-- Working with SysON or Eclipse SysML tools
-- User mentions "sysml", "systems modeling", "architecture model"
-
-Do NOT activate when:
-- User asks general systems engineering questions unrelated to SysML v2 syntax
-- Working with SysML v1 or other modeling languages
-- User needs UML diagrams (not SysML v2)
-- Question is about modeling theory, not implementation

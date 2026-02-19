@@ -2,6 +2,17 @@
 
 Reusable patterns for modeling infrastructure and systems.
 
+## Table of Contents
+
+- [Pattern: Cloud Resource Modeling](#pattern-cloud-resource-modeling)
+- [Pattern: Composition vs Reference](#pattern-composition-vs-reference)
+- [Pattern: Connections and Dependencies](#pattern-connections-and-dependencies)
+- [Pattern: Constraints and Requirements](#pattern-constraints-and-requirements)
+- [Pattern: Namespaces and Visibility](#pattern-namespaces-and-visibility)
+- [Pattern: Reusable Component Definitions](#pattern-reusable-component-definitions)
+- [Pattern: IBM Cloud Code Engine Model](#pattern-ibm-cloud-code-engine-model)
+- [Reference](#reference)
+
 ## Pattern: Cloud Resource Modeling
 
 Three-layer architecture for cloud infrastructure models.

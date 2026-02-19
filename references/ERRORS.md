@@ -2,6 +2,24 @@
 
 Comprehensive catalog of validation errors with solutions.
 
+## Table of Contents
+
+- [Error: "mismatched input 'import' expecting '}'"](#error-mismatched-input-import-expecting-)
+- [Error: "Couldn't resolve reference to Classifier 'String'"](#error-couldnt-resolve-reference-to-classifier-string)
+- [Error: "Must directly or indirectly specialize Base::DataValue"](#error-must-directly-or-indirectly-specialize-basedatavalue)
+- [Error: "Must directly or indirectly specialize Parts::Part"](#error-must-directly-or-indirectly-specialize-partspart)
+- [Error: "no viable alternative at input '::'"](#error-no-viable-alternative-at-input-)
+- [Error: "Couldn't resolve reference to Type 'PackageName'"](#error-couldnt-resolve-reference-to-type-packagename)
+- [Error: "Couldn't resolve reference to Feature 'attributeName'"](#error-couldnt-resolve-reference-to-feature-attributename)
+- [Error: "extraneous input 'keyword' expecting '}'"](#error-extraneous-input-keyword-expecting-)
+- [Error: "mismatched input '=' expecting ':'"](#error-mismatched-input--expecting-)
+- [Error: "mismatched input ';' expecting '{'"](#error-mismatched-input--expecting--1)
+- [Error: "Multiplicity must be literal Integer or unbounded (*)"](#error-multiplicity-must-be-literal-integer-or-unbounded-)
+- [Error: "Feature must have a type"](#error-feature-must-have-a-type)
+- [Validation Best Practices](#validation-best-practices)
+- [Quick Fixes Checklist](#quick-fixes-checklist)
+- [Reference](#reference)
+
 ## Error: "mismatched input 'import' expecting '}'"
 
 **Cause**: Missing visibility modifier on import statement

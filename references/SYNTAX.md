@@ -2,6 +2,24 @@
 
 Complete syntax rules for SysML v2 textual notation.
 
+## Table of Contents
+
+- [Import Statements](#import-statements)
+- [Package Declarations](#package-declarations)
+- [Type Definitions](#type-definitions)
+- [Specialization and Typing](#specialization-and-typing)
+- [Multiplicity](#multiplicity)
+- [Documentation](#documentation)
+- [Composition vs Reference](#composition-vs-reference)
+- [Value Assignment](#value-assignment)
+- [Connections](#connections)
+- [Constraints](#constraints)
+- [Enumerations (Not Supported)](#enumerations-not-supported)
+- [Naming Conventions](#naming-conventions)
+- [Standard Library Types](#standard-library-types)
+- [Complete Example](#complete-example)
+- [Reference](#reference)
+
 ## Import Statements
 
 **CRITICAL: Visibility modifier is required**
