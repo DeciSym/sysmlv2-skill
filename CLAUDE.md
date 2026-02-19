@@ -34,4 +34,4 @@ Critical rules when writing examples:
 
 ## Validation
 
-A separate sysmlv2-validator tool will be published for command-line validation.
+Use `validate-sysml` from the sysmlv2-validator project.
