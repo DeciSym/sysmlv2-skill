@@ -22,13 +22,13 @@ Eclipse SysML.
 Clone or download this skill into your agent's skills directory:
 
 ```sh
-git clone https://github.com/your-org/sysmlv2-skill.git ~/.skills/sysmlv2-skill
+git clone https://github.com/DeciSym/sysmlv2-skill.git ~/.skills/sysmlv2-skill
 ```
 
 Or add as a git submodule to your project:
 
 ```sh
-git submodule add https://github.com/your-org/sysmlv2-skill.git .skills/sysmlv2-skill
+git submodule add https://github.com/DeciSym/sysmlv2-skill.git .skills/sysmlv2-skill
 ```
 
 ### For Claude Code Users
