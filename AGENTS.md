@@ -23,7 +23,9 @@ Provide AI agents with authoritative guidance for creating valid SysML v2 models
 When modifying this skill:
 
 1. Keep `SKILL.md` concise - detailed content belongs in `references/`
-2. All SysML examples must use valid SysML v2 syntax
+2. All SysML examples must validate with `validate-sysml` as written,
+   with no errors or warnings; examples marked **Wrong** in `ERRORS.md`
+   must produce the message in their heading
 3. Follow the [Agent Skills Specification](https://agentskills.io/specification)
 4. The skill name must match the directory name: `sysmlv2-skill`
 5. No external runtime dependencies in the skill itself
@@ -33,9 +35,11 @@ When modifying this skill:
 Critical rules when writing examples:
 
 - Import statements require visibility: `private import ScalarValues::*;`
-- Attribute defs must specialize: `attribute def Region :> String;`
+- Declare names unqualified: nest packages instead of `package Parent::Child`
+- Give inherited features values by redefinition: `attribute :>> name = "x";`
 - Basic types (String, Real, Integer, Boolean) require ScalarValues import
 
 ## Validation
 
-Use `validate-sysml` from the sysmlv2-validator project.
+Use `validate-sysml` from the sysmlv2-validator project. Validate
+multi-file examples in one command, dependencies first.

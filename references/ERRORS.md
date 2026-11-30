@@ -1,21 +1,26 @@
 # SysML v2 Common Errors and Fixes
 
-Comprehensive catalog of validation errors with solutions.
+Catalog of validation errors and warnings with solutions. Each **Wrong**
+example produces the message in its heading, and each **Correct** example
+validates cleanly with `validate-sysml`.
 
 ## Table of Contents
 
 - [Error: "mismatched input 'import' expecting '}'"](#error-mismatched-input-import-expecting-)
+- [Error: "Top level import must be private"](#error-top-level-import-must-be-private)
 - [Error: "Couldn't resolve reference to Classifier 'String'"](#error-couldnt-resolve-reference-to-classifier-string)
-- [Error: "Must directly or indirectly specialize Base::DataValue"](#error-must-directly-or-indirectly-specialize-basedatavalue)
-- [Error: "Must directly or indirectly specialize Parts::Part"](#error-must-directly-or-indirectly-specialize-partspart)
-- [Error: "no viable alternative at input '::'"](#error-no-viable-alternative-at-input-)
-- [Error: "Couldn't resolve reference to Type 'PackageName'"](#error-couldnt-resolve-reference-to-type-packagename)
+- [Error: "Couldn't resolve reference to Namespace 'PackageName'"](#error-couldnt-resolve-reference-to-namespace-packagename)
 - [Error: "Couldn't resolve reference to Feature 'attributeName'"](#error-couldnt-resolve-reference-to-feature-attributename)
-- [Error: "extraneous input 'keyword' expecting '}'"](#error-extraneous-input-keyword-expecting-)
-- [Error: "mismatched input '=' expecting ':'"](#error-mismatched-input--expecting-)
-- [Error: "mismatched input ';' expecting '{'"](#error-mismatched-input--expecting--1)
-- [Error: "Multiplicity must be literal Integer or unbounded (*)"](#error-multiplicity-must-be-literal-integer-or-unbounded-)
-- [Error: "Feature must have a type"](#error-feature-must-have-a-type)
+- [Warning: "Duplicate of inherited member name 'name' from CodeEngineApp"](#warning-duplicate-of-inherited-member-name-name-from-codeengineapp)
+- [Error: "no viable alternative at input '::'"](#error-no-viable-alternative-at-input-)
+- [Error: "no viable alternative at input" (syntax error)](#error-no-viable-alternative-at-input-syntax-error)
+- [Error: "extraneous input ';' expecting '}'"](#error-extraneous-input--expecting-)
+- [Error: "Must be a valid feature"](#error-must-be-a-valid-feature)
+- [Error: "Cannot specialize item definition"](#error-cannot-specialize-item-definition)
+- [Error: "Must have a Natural value"](#error-must-have-a-natural-value)
+- [Error: "Must have at least two related elements"](#error-must-have-at-least-two-related-elements)
+- [Warning: "End feature must have multiplicity 1"](#warning-end-feature-must-have-multiplicity-1)
+- [Error: "Must reference a requirement"](#error-must-reference-a-requirement)
 - [Validation Best Practices](#validation-best-practices)
 - [Quick Fixes Checklist](#quick-fixes-checklist)
 - [Reference](#reference)
@@ -38,7 +43,34 @@ package MyPackage {
 }
 ```
 
-**Fix**: Add `private` or `public` before `import`.
+**Fix**: Add `private` or `public` before `import`. The same mistake also
+reports `no viable alternative at input '::'` on that line; at the top
+level of a file it reports `missing EOF at 'import'`.
+
+## Error: "Top level import must be private"
+
+**Cause**: `public import` at the top level of a file (outside any package)
+
+**Wrong**:
+```sysml
+public import ScalarValues::*;
+
+package MyPackage {
+    attribute def Name :> String;
+}
+```
+
+**Correct**:
+```sysml
+private import ScalarValues::*;
+
+package MyPackage {
+    attribute def Name :> String;
+}
+```
+
+**Fix**: Make top-level imports `private`. To re-export members, put the
+`public import` inside a package.
 
 ## Error: "Couldn't resolve reference to Classifier 'String'"
 
@@ -62,65 +94,10 @@ package MyPackage {
 
 **Fix**: Add `private import ScalarValues::*;` at the top of your package.
 
-## Error: "Must directly or indirectly specialize Base::DataValue"
+## Error: "Couldn't resolve reference to Namespace 'PackageName'"
 
-**Cause**: Attribute definition doesn't specialize a data type
-
-**Wrong**:
-```sysml
-attribute def Region;  // No specialization
-```
-
-**Correct**:
-```sysml
-attribute def Region :> String;
-```
-
-**Fix**: Add `:> String` (or `:> Real`, `:> Integer`, `:> Boolean`) to specify the base type.
-
-## Error: "Must directly or indirectly specialize Parts::Part"
-
-**Cause**: Part definition appears to not specialize Parts::Part (usually due to syntax error)
-
-**Wrong**:
-```sysml
-part def MyComponent;  // No body or attributes
-```
-
-**Correct**:
-```sysml
-// Option 1: Add a body with at least one member
-part def MyComponent {
-    attribute name : String;
-}
-
-// Option 2: Explicitly specialize another part
-part def MyComponent :> BaseComponent {
-    attribute name : String;
-}
-```
-
-**Fix**: Part definitions need a body with content, or explicit specialization.
-
-## Error: "no viable alternative at input '::'"
-
-**Cause**: Using `::` without proper context or missing visibility modifier
-
-**Wrong**:
-```sysml
-import ScalarValues::*;  // Missing visibility
-```
-
-**Correct**:
-```sysml
-private import ScalarValues::*;
-```
-
-**Fix**: Add visibility modifier before import.
-
-## Error: "Couldn't resolve reference to Type 'PackageName'"
-
-**Cause**: Package or type referenced doesn't exist or isn't imported
+**Cause**: Imported package doesn't exist, is misspelled, or is declared in
+a file that isn't validated with this one
 
 **Wrong**:
 ```sysml
@@ -138,169 +115,463 @@ package MyPackage {
 
 **Fix**:
 1. Check spelling of package name
-2. Ensure package exists in standard library or earlier in file
+2. Ensure the package exists in the standard library, in this file, or in
+   a file validated before this one in the same command (see
+   [Validate Multi-File Models in One Command](#validate-multi-file-models-in-one-command))
 3. Verify import path is correct
+
+An unresolved type reports `Couldn't resolve reference to Type 'Name'`,
+usually followed by a cascading error such as `An occurrence, item or part
+must be typed by occurrence definitions`. Fix the unresolved reference
+first.
 
 ## Error: "Couldn't resolve reference to Feature 'attributeName'"
 
-**Cause**: Attribute or feature doesn't exist in the type being referenced
+**Cause**: Redefining or referencing a feature that the type doesn't have
 
 **Wrong**:
 ```sysml
-part myApp : CodeEngineApp {
-    attribute nonexistentAttr = "value";  // Attribute not defined in CodeEngineApp
+package Apps {
+    private import ScalarValues::*;
+
+    part def CodeEngineApp {
+        attribute name : String;
+    }
+
+    part myApp : CodeEngineApp {
+        attribute :>> nonexistentAttr = "value";  // Not defined in CodeEngineApp
+    }
 }
 ```
 
 **Correct**:
 ```sysml
-// First define the attribute in the type
-part def CodeEngineApp {
-    attribute name : String;
-}
+package Apps {
+    private import ScalarValues::*;
 
-// Then use it in instance
-part myApp : CodeEngineApp {
-    attribute name = "my-app";
+    // First define the attribute in the type
+    part def CodeEngineApp {
+        attribute name : String;
+    }
+
+    // Then give it a value in the instance by redefining it
+    part myApp : CodeEngineApp {
+        attribute :>> name = "my-app";
+    }
 }
 ```
 
-**Fix**: Ensure the attribute is defined in the part definition before using it in an instance.
+**Fix**: Ensure the attribute is defined in the part definition before
+redefining it in an instance.
 
-## Error: "extraneous input 'keyword' expecting '}'"
+## Warning: "Duplicate of inherited member name 'name' from CodeEngineApp"
 
-**Cause**: Keyword used in wrong context or syntax error
-
-**Common causes**:
-- Using `enum` keyword (not supported in SysML v2)
-- Missing semicolon or brace
-- Invalid nesting
+**Cause**: Declaring a feature with the same name as an inherited one
+instead of redefining it. This adds a second `name`; the inherited one
+gets no value. Warnings don't change the exit status, so look for them in
+the output.
 
 **Wrong**:
 ```sysml
-enum def Region {  // enum not supported
-    US_EAST, US_SOUTH
+package Apps {
+    private import ScalarValues::*;
+
+    part def CodeEngineApp {
+        attribute name : String;
+    }
+
+    part myApp : CodeEngineApp {
+        attribute name = "my-app";  // Declares a new attribute
+    }
 }
 ```
 
 **Correct**:
 ```sysml
-attribute def Region :> String;
+package Apps {
+    private import ScalarValues::*;
+
+    part def CodeEngineApp {
+        attribute name : String;
+    }
+
+    part myApp : CodeEngineApp {
+        attribute :>> name = "my-app";  // Redefines the inherited attribute
+    }
+}
 ```
 
-**Fix**: Check for unsupported keywords and proper syntax.
+**Fix**: Redefine with `:>>` (`attribute :>> name = "my-app";`, or the
+short form `:>> name = "my-app";`).
 
-## Error: "mismatched input '=' expecting ':'"
+## Error: "no viable alternative at input '::'"
 
-**Cause**: Using `=` for typing instead of `:`, or vice versa
+**Cause**: Qualified name in a declaration. Declared names are simple
+names; `::` appears only in references.
 
 **Wrong**:
 ```sysml
-// Using = for typing (should be :)
-attribute name = String;
+package Parent::Child {
+}
 ```
 
 **Correct**:
 ```sysml
-// Use : for typing
-attribute name : String;
+package Parent {
+    package Child {
+    }
+}
+```
 
-// Use = for value assignment
-attribute name = "my-value";
+**Fix**: Declare the element inside its parent and refer to it as
+`Parent::Child`. An import missing its visibility modifier also reports
+this message, together with `mismatched input 'import' expecting '}'`.
 
-// Or both
-attribute name : String = "default-value";
+## Error: "no viable alternative at input" (syntax error)
+
+**Cause**: The parser can't match the text at the reported token. Common
+causes:
+- Comma-separated enumeration literals
+- Missing `;` (reported at the following token, often `}`)
+- A keyword used as a name (for example `attribute end : String;`)
+- Constraint expression not in braces (`require constraint : cpu < 2.0;`)
+
+**Wrong**:
+```sysml
+enum def Region {
+    US_EAST, US_SOUTH  // Literals are separate members, not a list
+}
+```
+
+**Correct**:
+```sysml
+enum def Region {
+    enum US_EAST;
+    enum US_SOUTH;
+}
+```
+
+**Fix**: Check the syntax at the reported line and column. Enumerations
+are supported: declare each literal as its own member. Write constraint
+expressions in braces: `require constraint { system.cpu < 2.0 }`.
+
+## Error: "extraneous input ';' expecting '}'"
+
+**Cause**: A token the parser doesn't expect at that point, such as a
+stray `;`. An extra closing brace reports `extraneous input '}' expecting
+EOF`.
+
+**Wrong**:
+```sysml
+package MyPackage {
+    private import ScalarValues::*;
+
+    part def Server {
+        attribute cpu : Real;;  // Stray semicolon
+    }
+}
+```
+
+**Correct**:
+```sysml
+package MyPackage {
+    private import ScalarValues::*;
+
+    part def Server {
+        attribute cpu : Real;
+    }
+}
+```
+
+**Fix**: Remove the extra token at the reported position and check that
+braces balance.
+
+## Error: "Must be a valid feature"
+
+**Cause**: Using `=` for typing instead of `:`. `=` binds a value, so
+`attribute name = String;` tries to use the type `String` as a value.
+
+**Wrong**:
+```sysml
+package MyPackage {
+    private import ScalarValues::*;
+
+    part def Config {
+        attribute name = String;  // Using = for typing (should be :)
+    }
+}
+```
+
+**Correct**:
+```sysml
+package MyPackage {
+    private import ScalarValues::*;
+
+    part def Config {
+        // Use : for typing
+        attribute name : String;
+
+        // Use = for value assignment
+        attribute label = "my-value";
+
+        // Or both
+        attribute region : String = "default-value";
+    }
+}
 ```
 
 **Fix**:
 - Use `:` to specify type
 - Use `=` to assign value
 
-## Error: "mismatched input ';' expecting '{'"
+## Error: "Cannot specialize item definition"
 
-**Cause**: Missing body for definition that requires one
-
-**Wrong**:
-```sysml
-part def MyPart;  // Missing body
-```
-
-**Correct**:
-```sysml
-part def MyPart {
-    attribute name : String;
-}
-```
-
-**Fix**: Add curly braces with content.
-
-## Error: "Multiplicity must be literal Integer or unbounded (*)"
-
-**Cause**: Using variable or expression for multiplicity
+**Cause**: An attribute definition specializing a part (or item)
+definition. The reverse, a part definition specializing an attribute
+definition, reports `Cannot specialize attribute definition`.
 
 **Wrong**:
 ```sysml
-part items : Item[someVariable];  // Variable not allowed
-```
-
-**Correct**:
-```sysml
-part items : Item[0..*];    // Literal integers or *
-part several : Item[2..5];   // Literal range
-```
-
-**Fix**: Use only literal integers and `*` for multiplicity.
-
-## Error: "Feature must have a type"
-
-**Cause**: Feature (attribute, part, etc.) declared without type
-
-**Wrong**:
-```sysml
-part def Container {
-    attribute name;  // Missing type
+package Vehicles {
+    part def Engine;
+    attribute def Power :> Engine;  // attribute def can't specialize a part def
 }
 ```
 
 **Correct**:
 ```sysml
-part def Container {
-    attribute name : String;
+package Vehicles {
+    private import ScalarValues::*;
+
+    attribute def Power :> Real;
+
+    part def Engine {
+        attribute power : Power;
+    }
 }
 ```
 
-**Fix**: Add `: TypeName` to specify the type.
+**Fix**: Specialize a definition of the same kind, or relate the two
+through a feature (as `power` above). A definition with no
+specialization is fine: `attribute def Region;` and `part def
+MyComponent;` implicitly specialize `Base::DataValue` and `Parts::Part`.
+
+## Error: "Must have a Natural value"
+
+**Cause**: A multiplicity bound that isn't a natural number, such as a
+real or string literal
+
+**Wrong**:
+```sysml
+package Inventory {
+    part def Item;
+
+    part def Container {
+        part items : Item[1.5];  // Bounds must be natural numbers
+    }
+}
+```
+
+**Correct**:
+```sysml
+package Inventory {
+    private import ScalarValues::*;
+
+    part def Item;
+
+    part def Container {
+        attribute capacity : Natural = 4;
+
+        part items : Item[0..*];      // Literal bounds or *
+        part several : Item[2..5];     // Literal range
+        part slots : Item[capacity];   // Natural-valued expression
+    }
+}
+```
+
+**Fix**: Use natural-number literals, `*`, or an expression that
+evaluates to a `Natural`.
+
+## Error: "Must have at least two related elements"
+
+**Cause**: A connection usage that doesn't connect anything, such as one
+that binds its ends in a body
+
+**Wrong**:
+```sysml
+package Network {
+    part def Application;
+    part def Service;
+
+    connection def ServiceConnection {
+        end part client : Application;
+        end part service : Service;
+    }
+
+    part system {
+        part app : Application;
+        part api : Service;
+
+        connection appToApi : ServiceConnection {
+            end client = app;  // Doesn't connect anything
+            end service = api;
+        }
+    }
+}
+```
+
+**Correct**:
+```sysml
+package Network {
+    part def Application;
+    part def Service;
+
+    connection def ServiceConnection {
+        end part client : Application;
+        end part service : Service;
+    }
+
+    part system {
+        part app : Application;
+        part api : Service;
+
+        connection appToApi : ServiceConnection connect app to api;
+    }
+}
+```
+
+**Fix**: Connect the ends with `connect`, in end order, or by name:
+`connect client ::> app to service ::> api`.
+
+## Warning: "End feature must have multiplicity 1"
+
+**Cause**: A multiplicity written after the type of a connection end
+
+**Wrong**:
+```sysml
+package Network {
+    part def Application;
+    part def Service;
+
+    connection def ServiceConnection {
+        end client : Application[1..*];  // Multiplicity after the type
+        end service : Service;
+    }
+}
+```
+
+**Correct**:
+```sysml
+package Network {
+    part def Application;
+    part def Service;
+
+    connection def ServiceConnection {
+        end [1..*] part client : Application;
+        end [1] part service : Service;
+    }
+}
+```
+
+**Fix**: Put the multiplicity right after `end` and include the usage
+keyword: `end [1..*] part client : Application;`.
+
+## Error: "Must reference a requirement"
+
+**Cause**: `satisfy` written as a usage with a body. It is reported along
+with `Couldn't resolve reference to Feature 'scalabilityReq'` and
+`Must reference a constraint`.
+
+**Wrong**:
+```sysml
+package Scaling {
+    private import ScalarValues::*;
+
+    part def Application {
+        attribute maxScale : Integer;
+    }
+
+    requirement def ScalabilityRequirement {
+        subject app : Application;
+        require constraint { app.maxScale >= 10 }
+    }
+
+    part production {
+        part webApp : Application {
+            attribute :>> maxScale = 100;
+        }
+
+        satisfy scalabilityReq : ScalabilityRequirement {
+            subject app = webApp;
+        }
+    }
+}
+```
+
+**Correct**:
+```sysml
+package Scaling {
+    private import ScalarValues::*;
+
+    part def Application {
+        attribute maxScale : Integer;
+    }
+
+    requirement def ScalabilityRequirement {
+        subject app : Application;
+        require constraint { app.maxScale >= 10 }
+    }
+
+    part production {
+        part webApp : Application {
+            attribute :>> maxScale = 100;
+        }
+
+        satisfy requirement scalabilityReq : ScalabilityRequirement by webApp;
+    }
+}
+```
+
+**Fix**: Write `satisfy requirement <name> : <RequirementDef> by
+<subject>;`.
 
 ## Validation Best Practices
 
 ### Run Validator After Every Change
 
 ```bash
-./validate-sysml.sh my-model.sysml && echo "Valid!"
+validate-sysml my-model.sysml && echo "Valid!"
 ```
 
-### Validate Files in Dependency Order
+The exit status is non-zero only for errors. Warnings such as
+`Duplicate of inherited member name` still print; fix them too.
+
+### Validate Multi-File Models in One Command
 
 ```bash
-# Validate dependencies first
-./validate-sysml.sh value-types.sysml
-
-# Then files that import them
-./validate-sysml.sh resource-library.sysml
-
-# Then files that import the library
-./validate-sysml.sh deployment.sysml
+# Dependencies first: each file sees the packages of the files before it
+validate-sysml value-types.sysml resource-library.sysml deployment.sysml
 ```
+
+A file validated on its own can't see other files, so its imports of
+them fail to resolve. A directory argument validates its `.sysml` files
+in sorted path order; name files so that order matches dependency order
+(for example `01-value-types.sysml`).
 
 ### Check Standard Library for Syntax Examples
 
+The validator build includes the standard library, in
+`<sysmlv2-validator>/target/sysml-download/sysml/sysml.library`. It is
+also online at
+https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/tree/master/sysml.library.
+
 ```bash
-cd ~/opt/jupyter-sysml-kernel-0.52.1/sysml/sysml.library
+LIB=/path/to/sysmlv2-validator/target/sysml-download/sysml/sysml.library
 
 # Find examples of specific constructs
-grep -r "attribute def" "Systems Library/"
-grep -r "part def" "Systems Library/"
-grep -r "connection def" "Systems Library/"
+grep -r "attribute def" "$LIB/Domain Libraries/"
+grep -r "enum def" "$LIB/Domain Libraries/"
+grep -r "connection def" "$LIB/Systems Library/"
 ```
 
 ### Read Error Messages Carefully
@@ -317,6 +588,10 @@ This means:
 - Column: 5
 - Issue: Type `String` cannot be resolved (missing import)
 
+Fix the first error first: an unresolved reference is often followed by
+cascading errors (such as `An attribute must be typed by attribute
+definitions`) that go away once it resolves.
+
 ### Use Official Examples
 
 Check the normative example model: https://www.omg.org/cgi-bin/doc?ptc/25-04-31.sysml
@@ -327,13 +602,14 @@ This file contains correct syntax for all language features.
 
 When you encounter an error:
 
-1. ✅ Check for missing visibility modifier on imports
+1. ✅ Check for missing visibility modifier on imports (top-level imports must be `private`)
 2. ✅ Verify `ScalarValues::*` is imported
-3. ✅ Ensure attribute defs have `:> BaseType`
-4. ✅ Confirm part defs have bodies with content
+3. ✅ Declare names unqualified; nest packages instead of `package A::B`
+4. ✅ Redefine inherited features with `:>>` to give them values
 5. ✅ Use `:` for typing, `=` for assignment
-6. ✅ Check spelling and import paths
-7. ✅ Validate files in dependency order
+6. ✅ Connect connection ends with `connect a to b`
+7. ✅ Check spelling and import paths
+8. ✅ Validate multi-file models in one command, dependencies first
 
 ## Reference
 

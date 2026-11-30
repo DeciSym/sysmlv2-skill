@@ -2,6 +2,9 @@
 
 Reusable patterns for modeling infrastructure and systems.
 
+Every example below validates with `validate-sysml` as written; the
+three-layer pattern validates as three files in one command.
+
 ## Table of Contents
 
 - [Pattern: Cloud Resource Modeling](#pattern-cloud-resource-modeling)
@@ -15,13 +18,15 @@ Reusable patterns for modeling infrastructure and systems.
 
 ## Pattern: Cloud Resource Modeling
 
-Three-layer architecture for cloud infrastructure models.
+Three-layer architecture for cloud infrastructure models, one file per
+layer.
 
 ### Layer 1: Value Types
 
 Define common data types and enumerations.
 
 ```sysml
+// cloud.sysml
 package Cloud {
     private import ScalarValues::*;
 
@@ -37,6 +42,13 @@ package Cloud {
 
     // Boolean types
     attribute def IsEnabled :> Boolean;
+
+    // Enumerations
+    enum def StorageClass {
+        enum hot;
+        enum cool;
+        enum archive;
+    }
 }
 ```
 
@@ -45,7 +57,8 @@ package Cloud {
 Define reusable resource type definitions.
 
 ```sysml
-package Cloud::Resources {
+// cloud-resources.sysml
+package CloudResources {
     private import ScalarValues::*;
     private import Cloud::*;
 
@@ -64,7 +77,7 @@ package Cloud::Resources {
     part def StorageBucket {
         attribute name : String;
         attribute region : Region;
-        attribute storageClass : String;
+        attribute storageClass : StorageClass;
         attribute size : StorageGB;
     }
 
@@ -79,38 +92,46 @@ package Cloud::Resources {
 
 ### Layer 3: Deployment Instances
 
-Define concrete instances with actual values.
+Define concrete instances with actual values. Redefine (`:>>`) each
+inherited attribute to give it a value.
 
 ```sysml
-package Cloud::Deployment {
-    private import ScalarValues::*;
+// cloud-deployment.sysml
+package CloudDeployment {
     private import Cloud::*;
-    private import Cloud::Resources::*;
+    private import CloudResources::*;
 
     part production {
         part webServer : ComputeInstance {
-            attribute name = "web-01";
-            attribute region = "us-east";
-            attribute cpu = 2.0;
-            attribute memory = "4G";
-            attribute isEnabled = true;
+            attribute :>> name = "web-01";
+            attribute :>> region = "us-east";
+            attribute :>> cpu = 2.0;
+            attribute :>> memory = "4G";
+            attribute :>> isEnabled = true;
         }
 
         part dataBucket : StorageBucket {
-            attribute name = "production-data";
-            attribute region = "us-east";
-            attribute storageClass = "standard";
-            attribute size = 100.0;
+            attribute :>> name = "production-data";
+            attribute :>> region = "us-east";
+            attribute :>> storageClass = StorageClass::hot;
+            attribute :>> size = 100.0;
         }
 
         part database : DatabaseInstance {
-            attribute name = "prod-db";
-            attribute region = "us-east";
-            attribute engine = "postgresql";
-            attribute version = "15.0";
+            attribute :>> name = "prod-db";
+            attribute :>> region = "us-east";
+            attribute :>> engine = "postgresql";
+            attribute :>> version = "15.0";
         }
     }
 }
+```
+
+Validate the layers together, dependencies first, so each file can
+resolve the packages it imports:
+
+```sh
+validate-sysml cloud.sysml cloud-resources.sysml cloud-deployment.sysml
 ```
 
 ## Pattern: Composition vs Reference
@@ -120,6 +141,8 @@ package Cloud::Deployment {
 Use when the owner controls the lifetime of the contained parts.
 
 ```sysml
+private import ScalarValues::*;
+
 part def Application {
     // Composition - app owns these secrets
     part secrets : Secret[0..*];
@@ -152,6 +175,20 @@ part def Configuration {
 Use when referencing something owned elsewhere.
 
 ```sysml
+private import ScalarValues::*;
+
+part def ContainerImage {
+    attribute name : String;
+}
+
+part def ContainerRegistry;
+
+part def Database {
+    attribute name : String;
+}
+
+part def SecretStore;
+
 part def Application {
     // Reference - app uses external image (doesn't own it)
     ref containerImage : ContainerImage[0..1];
@@ -167,24 +204,24 @@ part def Application {
 part deployment {
     // Shared resources
     part sharedDatabase : Database {
-        attribute name = "shared-db";
+        attribute :>> name = "shared-db";
     }
 
     part registry : ContainerRegistry {
         part appImage : ContainerImage {
-            attribute name = "my-app:latest";
+            attribute :>> name = "my-app:latest";
         }
     }
 
     // Application references shared resources
     part app1 : Application {
-        ref containerImage = registry.appImage;
-        ref database = sharedDatabase;
+        ref :>> containerImage = registry.appImage;
+        ref :>> database = sharedDatabase;
     }
 
     part app2 : Application {
-        ref containerImage = registry.appImage;
-        ref database = sharedDatabase;  // Same database
+        ref :>> containerImage = registry.appImage;
+        ref :>> database = sharedDatabase;  // Same database
     }
 }
 ```
@@ -194,6 +231,10 @@ part deployment {
 ### Simple Connections
 
 ```sysml
+part def Application;
+part def Database;
+part def Cache;
+
 part deployment {
     part brokerApp : Application;
     part database : Database;
@@ -207,15 +248,24 @@ part deployment {
 
 ### Typed Connections
 
+A connection definition declares its ends; a connection usage connects
+parts to them with `connect`, in end order. An end's multiplicity goes
+right after `end`: a service has one or more clients, and each client
+has one service.
+
 ```sysml
+part def Application;
+part def Service;
+part def Database;
+
 connection def ServiceConnection {
-    end client : Application[1..*];
-    end service : Service[1..1];
+    end [1..*] part client : Application;
+    end [1] part service : Service;
 }
 
 connection def DataConnection {
-    end consumer : Application[1..*];
-    end provider : Database[1..1];
+    end [1..*] part consumer : Service;
+    end [1] part provider : Database;
 }
 
 part system {
@@ -223,15 +273,8 @@ part system {
     part apiService : Service;
     part datastore : Database;
 
-    connection webToApi : ServiceConnection {
-        end client = webapp;
-        end service = apiService;
-    }
-
-    connection apiToData : DataConnection {
-        end consumer = apiService;
-        end provider = datastore;
-    }
+    connection webToApi : ServiceConnection connect webapp to apiService;
+    connection apiToData : DataConnection connect apiService to datastore;
 }
 ```
 
@@ -240,6 +283,8 @@ part system {
 ### Attribute Constraints
 
 ```sysml
+private import ScalarValues::*;
+
 part def Server {
     attribute cpu : Real;
     attribute memory : Real;
@@ -259,6 +304,17 @@ part def Server {
 ### Requirements
 
 ```sysml
+private import ScalarValues::*;
+
+part def System {
+    attribute responseTimeMs : Real;
+}
+
+part def Application {
+    attribute maxScale : Integer;
+    attribute minScale : Integer;
+}
+
 requirement def PerformanceRequirement {
     doc /* System must meet performance targets */
 
@@ -282,19 +338,23 @@ requirement def ScalabilityRequirement {
 // Apply requirements to deployment
 part production {
     part webApp : Application {
-        attribute maxScale = 100;
-        attribute minScale = 2;
+        attribute :>> maxScale = 100;
+        attribute :>> minScale = 2;
     }
 
-    satisfy scalabilityReq : ScalabilityRequirement {
-        subject app = webApp;
-    }
+    // webApp is the subject that satisfies the requirement
+    satisfy requirement scalabilityReq : ScalabilityRequirement by webApp;
 }
 ```
 
 ## Pattern: Namespaces and Visibility
 
 ### Organizing with Packages
+
+Nest service packages inside their parent. A nested package sees the
+names its parent declares and imports; elsewhere, use the qualified name
+(`IBMCloud::CodeEngine::Project`) or an import
+(`private import IBMCloud::CodeEngine::*;`).
 
 ```sysml
 // Base value types package
@@ -303,39 +363,33 @@ package IBMCloud {
 
     attribute def Region :> String;
     attribute def ResourceGroup :> String;
-}
 
-// Nested package for specific service
-package IBMCloud::CodeEngine {
-    private import ScalarValues::*;
-    private import IBMCloud::*;
+    // Nested package for specific service: IBMCloud::CodeEngine
+    package CodeEngine {
+        part def Project {
+            attribute name : String;
+            attribute region : Region;
+            attribute resourceGroup : ResourceGroup;
+        }
 
-    part def Project {
-        attribute name : String;
-        attribute region : Region;
-        attribute resourceGroup : ResourceGroup;
+        part def App {
+            attribute name : String;
+            attribute cpu : Real;
+            attribute memory : String;
+        }
     }
 
-    part def App {
-        attribute name : String;
-        attribute cpu : Real;
-        attribute memory : String;
-    }
-}
+    // Another service in parallel namespace: IBMCloud::ContainerRegistry
+    package ContainerRegistry {
+        part def Namespace {
+            attribute name : String;
+            attribute region : Region;
+        }
 
-// Another service in parallel namespace
-package IBMCloud::ContainerRegistry {
-    private import ScalarValues::*;
-    private import IBMCloud::*;
-
-    part def Namespace {
-        attribute name : String;
-        attribute region : Region;
-    }
-
-    part def Image {
-        attribute name : String;
-        attribute tag : String;
+        part def Image {
+            attribute name : String;
+            attribute tag : String;
+        }
     }
 }
 ```
@@ -378,23 +432,22 @@ package Infrastructure {
 
 // Usage in deployment
 package Deployment {
-    private import ScalarValues::*;
     private import Infrastructure::*;
 
     part system {
         part webapp : Container {
-            attribute name = "web-app";
-            attribute cpu = 1.0;
-            attribute memory = "2G";
-            attribute image = "nginx:latest";
+            attribute :>> name = "web-app";
+            attribute :>> cpu = 1.0;
+            attribute :>> memory = "2G";
+            attribute :>> image = "nginx:latest";
         }
 
         part worker : ServerlessFunction {
-            attribute name = "background-worker";
-            attribute cpu = 0.5;
-            attribute memory = "512M";
-            attribute runtime = "python3.9";
-            attribute timeout = 300;
+            attribute :>> name = "background-worker";
+            attribute :>> cpu = 0.5;
+            attribute :>> memory = "512M";
+            attribute :>> runtime = "python3.9";
+            attribute :>> timeout = 300;
         }
     }
 }
@@ -405,90 +458,93 @@ package Deployment {
 Complete example modeling IBM Cloud Code Engine.
 
 ```sysml
-package IBMCloud::CodeEngine {
-    private import ScalarValues::*;
+package IBMCloud {
+    package CodeEngine {
+        private import ScalarValues::*;
 
-    // Value types
-    attribute def Region :> String;
-    attribute def CPU :> Real;
-    attribute def Memory :> String;
+        // Value types
+        attribute def Region :> String;
+        attribute def CPU :> Real;
+        attribute def Memory :> String;
 
-    // Resource definitions
-    part def Project {
-        attribute name : String;
-        attribute region : Region;
-        attribute resourceGroup : String;
+        // Resource definitions
+        part def Project {
+            attribute name : String;
+            attribute region : Region;
+            attribute resourceGroup : String;
 
-        // Project contains apps and secrets
-        part apps : App[0..*];
-        part secrets : Secret[0..*];
-    }
-
-    part def App {
-        attribute name : String;
-        attribute cpu : CPU;
-        attribute memory : Memory;
-        attribute minScale : Integer;
-        attribute maxScale : Integer;
-
-        // App references external image
-        ref containerImage : ContainerImage[0..1];
-
-        // App owns environment variables
-        part envVars : EnvVar[0..*];
-
-        // Constraints
-        assert constraint cpuRange {
-            cpu >= 0.125 and cpu <= 8.0
+            // Project contains apps and secrets
+            part apps : App[0..*];
+            part secrets : Secret[0..*];
         }
 
-        assert constraint scaleRange {
-            minScale >= 0 and maxScale <= 250
+        part def App {
+            attribute name : String;
+            attribute cpu : CPU;
+            attribute memory : Memory;
+            attribute minScale : Integer;
+            attribute maxScale : Integer;
+
+            // App references external image
+            ref containerImage : ContainerImage[0..1];
+
+            // App owns environment variables
+            part envVars : EnvVar[0..*];
+
+            // Constraints
+            assert constraint cpuRange {
+                cpu >= 0.125 and cpu <= 8.0
+            }
+
+            assert constraint scaleRange {
+                minScale >= 0 and maxScale <= 250
+            }
         }
-    }
 
-    part def Secret {
-        attribute name : String;
-        attribute format : String;
-    }
+        part def Secret {
+            attribute name : String;
+            attribute format : String;
+        }
 
-    part def EnvVar {
-        attribute key : String;
-        attribute value : String;
-    }
+        part def EnvVar {
+            attribute key : String;
+            attribute value : String;
+        }
 
-    part def ContainerImage {
-        attribute url : String;
-        attribute tag : String;
+        part def ContainerImage {
+            attribute url : String;
+            attribute tag : String;
+        }
     }
 }
 
 // Deployment instance
-package DeciSym::Deployment {
-    private import ScalarValues::*;
-    private import IBMCloud::CodeEngine::*;
+package DeciSym {
+    package Deployment {
+        private import IBMCloud::CodeEngine::*;
 
-    part production : Project {
-        attribute name = "decisym-osb-broker";
-        attribute region = "us-east";
-        attribute resourceGroup = "decisym-wxo-agents";
+        part production : Project {
+            attribute :>> name = "decisym-osb-broker";
+            attribute :>> region = "us-east";
+            attribute :>> resourceGroup = "decisym-wxo-agents";
 
-        part brokerApp : App {
-            attribute name = "decisym-broker";
-            attribute cpu = 0.125;
-            attribute memory = "250M";
-            attribute minScale = 0;
-            attribute maxScale = 10;
+            part brokerApp : App {
+                attribute :>> name = "decisym-broker";
+                attribute :>> cpu = 0.125;
+                attribute :>> memory = "250M";
+                attribute :>> minScale = 0;
+                attribute :>> maxScale = 10;
 
-            part apiKeyEnv : EnvVar {
-                attribute key = "WATSONX_API_KEY";
-                attribute value = "${SECRET}";
+                part apiKeyEnv : EnvVar {
+                    attribute :>> key = "WATSONX_API_KEY";
+                    attribute :>> value = "${SECRET}";
+                }
             }
-        }
 
-        part registrySecret : Secret {
-            attribute name = "icr-pull-secret";
-            attribute format = "registry";
+            part registrySecret : Secret {
+                attribute :>> name = "icr-pull-secret";
+                attribute :>> format = "registry";
+            }
         }
     }
 }

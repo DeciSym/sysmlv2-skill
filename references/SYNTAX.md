@@ -2,6 +2,8 @@
 
 Complete syntax rules for SysML v2 textual notation.
 
+Every example below validates with `validate-sysml` as written.
+
 ## Table of Contents
 
 - [Import Statements](#import-statements)
@@ -14,7 +16,7 @@ Complete syntax rules for SysML v2 textual notation.
 - [Value Assignment](#value-assignment)
 - [Connections](#connections)
 - [Constraints](#constraints)
-- [Enumerations (Not Supported)](#enumerations-not-supported)
+- [Enumerations](#enumerations)
 - [Naming Conventions](#naming-conventions)
 - [Standard Library Types](#standard-library-types)
 - [Complete Example](#complete-example)
@@ -25,24 +27,38 @@ Complete syntax rules for SysML v2 textual notation.
 **CRITICAL: Visibility modifier is required**
 
 ```sysml
-// Wildcard import (all public members)
-private import PackageName::*;
+package MyModel {
+    // Wildcard import (all public members)
+    private import ScalarValues::*;
 
-// Specific type import
-private import PackageName::TypeName;
+    // Specific member import
+    private import ISQ::MassValue;
 
-// Nested package import
-public import PackageName::SubPackage::*;
+    // Nested package import
+    private import Common::Units::*;
 
-// Multiple imports
-private import ScalarValues::*;
-private import Base::DataValue;
-public import IBMCloud::ResourceLibrary::*;
+    // Re-exported import (visible to importers of MyModel)
+    public import Common::Types::*;
+}
+
+package Common {
+    package Types {
+        attribute def Region :> ScalarValues::String;
+    }
+
+    package Units {
+        attribute def Kilowatts :> ScalarValues::Real;
+    }
+}
 ```
 
 **Visibility modifiers**:
 - `private` - Imported members not re-exported (most common)
 - `public` - Imported members re-exported to importers of this package
+
+At the top level of a file (outside any package), imports must be
+`private`; a top-level `public import` is reported as
+`Top level import must be private`.
 
 ## Package Declarations
 
@@ -53,24 +69,43 @@ package MyPackage {
     // contents
 }
 
-// Nested package with qualified name
-package Parent::Child {
-    // contents
+// Nested package: declare the child inside its parent
+package Parent {
+    package Child {
+        // contents
+    }
 }
 
-// Standard library package
-standard library package LibraryName {
+// Refer to the nested package by its qualified name
+package Consumer {
+    private import Parent::Child::*;
+}
+
+// Model library package
+library package LibraryName {
     // library contents
 }
 ```
+
+**Declared names are never qualified.** `package Parent::Child { ... }`
+is a syntax error (`no viable alternative at input '::'`); use `::` only
+to refer to elements, as in imports and type references.
+
+`standard library package` is reserved for the OMG standard libraries;
+for your own libraries the validator warns that user library packages
+should not be marked as standard.
 
 ## Type Definitions
 
 ### Attribute Definitions (Data Values)
 
-**Must specialize Base::DataValue or subtypes** (String, Real, Integer, Boolean)
+**Implicitly specializes Base::DataValue.** `attribute def Region;` is
+valid; specialize a scalar type (String, Real, Integer, Boolean) when the
+values are scalars:
 
 ```sysml
+private import ScalarValues::*;
+
 attribute def Region :> String;
 attribute def CPU :> Real;
 attribute def InstanceCount :> Integer;
@@ -83,6 +118,12 @@ attribute def ServicePlan :> String;
 **Implicitly specializes Parts::Part**
 
 ```sysml
+private import ScalarValues::*;
+
+attribute def Region :> String;
+part def Secret;
+part def ContainerImage;
+
 part def CodeEngineProject {
     // Attributes (owned properties)
     attribute name : String;
@@ -107,17 +148,30 @@ part def CodeEngineApp {
 
 ### Requirement Definitions
 
+A required constraint takes its expression in braces and reaches the
+subject's features through the subject (`system.cpu`).
+
 ```sysml
+private import ScalarValues::*;
+
+part def System {
+    attribute cpu : Real;
+}
+
+part def Application {
+    attribute maxScale : Integer;
+}
+
 requirement def PerformanceRequirement {
     doc /* Performance constraints for the system */
 
     subject system : System;
-    require constraint : cpu < 2.0;
+    require constraint { system.cpu < 2.0 }
 }
 
 requirement def ScalabilityRequirement {
     subject app : Application;
-    require constraint : maxScale >= 10;
+    require constraint { app.maxScale >= 10 }
 }
 ```
 
@@ -128,14 +182,18 @@ requirement def ScalabilityRequirement {
 Used for inheritance/subtyping:
 
 ```sysml
+private import ScalarValues::*;
+
 // Attribute definitions
 attribute def MyRegion :> String;
 attribute def MyNumber :> Real;
 
 // Part definitions
+part def BaseComponent;
 part def MyComponent :> BaseComponent;
 
 // Explicit part specialization
+part def Server;
 part def WebServer :> Server {
     attribute protocol : String;
 }
@@ -146,6 +204,11 @@ part def WebServer :> Server {
 Used for typing instances:
 
 ```sysml
+private import ScalarValues::*;
+
+part def CodeEngineApp;
+part def PostgreSQL;
+
 // Attribute instances
 attribute name : String;
 attribute cpu : Real;
@@ -156,18 +219,41 @@ part myApp : CodeEngineApp;
 part database : PostgreSQL;
 ```
 
-### Redefinition (`:>>`)
+### Redefinition (`:>>`) and Subsetting (`:>`)
 
-Used for subset/redefinition:
+On a usage, `:>>` redefines an inherited feature, most often to narrow
+it or give it a value. `:>` subsets another feature: the usage's values
+are among that feature's values.
 
 ```sysml
-end source: Anything :>> BinaryConnection::source;
-end target: Anything :>> BinaryConnection::target;
+private import ScalarValues::*;
+
+part def Wheel;
+
+part def Vehicle {
+    attribute mass : Real;
+    part wheels : Wheel[2..*];
+}
+
+part def Car :> Vehicle {
+    // Redefinition: narrow an inherited feature
+    part :>> wheels : Wheel[4];
+}
+
+part myCar : Car {
+    // Redefinition: give an inherited attribute a value
+    attribute :>> mass = 1500.0;
+
+    // Subsetting: frontLeft is one of the car's wheels
+    part frontLeft :> wheels;
+}
 ```
 
 ## Multiplicity
 
 ```sysml
+part def Item;
+
 part items : Item[0..*];        // Zero or more (unbounded)
 part primary : Item[1..1];       // Exactly one (default)
 part optional : Item[0..1];      // Zero or one (optional)
@@ -177,6 +263,11 @@ part atLeastTwo : Item[2..*];    // Two or more
 // Default multiplicity is [1..1] if not specified
 part single : Item;              // Equivalent to Item[1..1]
 ```
+
+A redefinition (`:>>`) without a multiplicity keeps the multiplicity of
+the feature it redefines. A subsetting usage (`:>`) without a
+multiplicity gets the default `[1..1]` (Pilot Implementation 2026-09 and
+later; earlier releases kept the subsetted feature's multiplicity).
 
 ## Documentation
 
@@ -200,6 +291,9 @@ doc
 Owner contains and controls lifetime:
 
 ```sysml
+part def Secret;
+part def EnvironmentVariable;
+
 part def Application {
     // Composition - app owns these secrets
     part secrets : Secret[0..*];
@@ -214,6 +308,9 @@ part def Application {
 Points to something owned elsewhere:
 
 ```sysml
+part def ContainerImage;
+part def Database;
+
 part def Application {
     // Reference - app uses external image
     ref containerImage : ContainerImage[0..1];
@@ -225,22 +322,50 @@ part def Application {
 
 ## Value Assignment
 
+Give an inherited feature a value by **redefining** it with `:>>`.
+Writing `attribute name = "...";` in a usage whose definition already
+has `name` declares a second `name` instead (the validator warns
+`Duplicate of inherited member name`).
+
 ```sysml
+private import ScalarValues::*;
+
+part def ContainerImage;
+
+part def Application {
+    attribute name : String;
+    attribute cpu : Real;
+    attribute memory : String;
+    attribute enabled : Boolean;
+    ref containerImage : ContainerImage[0..1];
+}
+
+part sharedRegistry {
+    part appImage : ContainerImage;
+}
+
 part myApp : Application {
     // Literal value assignment
-    attribute name = "my-application";
-    attribute cpu = 2.0;
-    attribute memory = "4G";
-    attribute enabled = true;
+    attribute :>> name = "my-application";
+    attribute :>> cpu = 2.0;
+    attribute :>> memory = "4G";
+    attribute :>> enabled = true;
 
     // Reference assignment
-    ref containerImage = sharedRegistry.appImage;
+    ref :>> containerImage = sharedRegistry.appImage;
 }
 ```
+
+In a usage with no definition declaring the feature, `attribute region
+= "us-east";` simply declares a new attribute with that value.
 
 ## Connections
 
 ```sysml
+part def Application;
+part def Database;
+part def Service;
+
 part deployment {
     part brokerApp : Application;
     part database : Database;
@@ -251,24 +376,34 @@ part deployment {
 
 // With typed connection
 connection def ServiceConnection {
-    end client : Application[1..*];
-    end service : Service[1..1];
+    end [1..*] part client : Application;
+    end [1] part service : Service;
 }
 
 part system {
     part app : Application;
     part api : Service;
 
-    connection appToApi : ServiceConnection {
-        end client = app;
-        end service = api;
-    }
+    // Ends connect in declaration order: client, then service
+    connection appToApi : ServiceConnection connect app to api;
 }
 ```
+
+- A connection usage binds its ends with `connect`. Binding them in a
+  body (`end client = app;`) leaves the connection unconnected
+  (`Must have at least two related elements`).
+- To bind ends by name, write `connect client ::> app to service ::> api`.
+- An end's multiplicity goes right after `end`, with a usage keyword:
+  `end [1..*] part client : Application;` (each service has one or more
+  clients). A multiplicity after the type (`end client :
+  Application[1..*];`) draws the warning `End feature must have
+  multiplicity 1`.
 
 ## Constraints
 
 ```sysml
+private import ScalarValues::*;
+
 part def Server {
     attribute cpu : Real;
     attribute memory : Real;
@@ -280,24 +415,30 @@ part def Server {
 }
 ```
 
-## Enumerations (Not Supported)
+## Enumerations
 
-**SysML v2 does not support enum keyword**
+Use `enum def` for a fixed set of values. Declare each literal as its
+own member, with or without the `enum` keyword:
 
 ```sysml
-// ❌ WRONG - No enum support
 enum def Region {
-    US_EAST, US_SOUTH
+    enum US_EAST;
+    enum US_SOUTH;
 }
 
-// ✅ CORRECT - Use attribute def with String
-attribute def Region :> String;
+part def Resource {
+    attribute region : Region;
+}
 
-// Then use string literals in instances
-part myResource {
-    attribute region = "us-east";
+part myResource : Resource {
+    attribute :>> region = Region::US_EAST;
 }
 ```
+
+Comma-separated literals (`enum def Region { US_EAST, US_SOUTH }`) are a
+syntax error (`no viable alternative at input 'US_EAST'`). For an
+open-ended set of values, use a string-valued attribute definition
+instead: `attribute def RegionName :> String;`.
 
 ## Naming Conventions
 
@@ -320,8 +461,8 @@ part myResource {
 
 ```sysml
 private import ScalarValues::*;        // String, Real, Integer, Boolean
-private import Base::DataValue;        // Base type for attribute defs
-private import Parts::Part;            // Base type for part defs (implicit)
+private import Base::DataValue;        // Base type of attribute defs (implicit)
+private import Parts::Part;            // Base type of part defs (implicit)
 ```
 
 ## Complete Example
@@ -336,6 +477,10 @@ package IBMCloud {
     attribute def Memory :> String;
 
     // Resource types
+    part def ContainerImage {
+        attribute url : String;
+    }
+
     part def CodeEngineApp {
         attribute name : String;
         attribute cpu : CPU;
@@ -357,11 +502,11 @@ package IBMCloud {
     // Deployment instance
     part production {
         part brokerApp : CodeEngineApp {
-            attribute name = "decisym-broker";
-            attribute cpu = 0.125;
-            attribute memory = "250M";
-            attribute minScale = 0;
-            attribute maxScale = 10;
+            attribute :>> name = "decisym-broker";
+            attribute :>> cpu = 0.125;
+            attribute :>> memory = "250M";
+            attribute :>> minScale = 0;
+            attribute :>> maxScale = 10;
         }
     }
 }
