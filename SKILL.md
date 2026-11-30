@@ -51,6 +51,9 @@ Use the `validate-sysml` command from
 
 ```sh
 validate-sysml model.sysml
+
+# Multi-file models: one command, dependencies first
+validate-sysml types.sysml library.sysml deployment.sysml
 ```
 
 Errors are reported in GNU format for editor integration:
@@ -59,13 +62,20 @@ Errors are reported in GNU format for editor integration:
 filename:line:column: error: message
 ```
 
-## Top 3 Critical Rules
+The exit status is non-zero only for errors. Fix warnings too: they
+usually point at real modeling mistakes.
+
+## Top 4 Critical Rules
 
 1. **Always add visibility modifier to imports**: `private import
    ScalarValues::*;` (NOT `import ScalarValues::*;`)
-2. **Attribute defs must specialize**: `attribute def Region :>
-   String;` (NOT `attribute def Region;`)
-3. **Import ScalarValues for basic types**: String, Real, Integer,
+2. **Declare names unqualified**: nest `package Parent { package Child
+   { ... } }` (NOT `package Parent::Child { ... }`); use `::` only in
+   references
+3. **Redefine inherited features to give them values**: `attribute :>>
+   name = "my-app";` (NOT `attribute name = "my-app";`, which declares a
+   second `name`)
+4. **Import ScalarValues for basic types**: String, Real, Integer,
    Boolean all require this import
 
 **For complete syntax reference**: See `references/SYNTAX.md`
